@@ -1,0 +1,147 @@
+services:
+
+
+  consul:
+    image: hashicorp/consul:1.15
+    container_name: consul
+    restart: always
+    ports:
+      - "8500:8500"    
+      - "8600:8600/udp" 
+    command: "agent -server -bootstrap-expect=1 -ui -client=0.0.0.0 -bind=0.0.0.0"
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+
+  mysql-users:
+    image: mysql:8.0
+    container_name: mysql-users
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: users_db
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-users-data:/var/lib/mysql
+      - ./init-users.sql:/docker-entrypoint-initdb.d/init-users.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-products:
+    image: mysql:8.0
+    container_name: mysql-products
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: products_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-products-data:/var/lib/mysql
+      - ./init-products.sql:/docker-entrypoint-initdb.d/init-products.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-orders:
+    image: mysql:8.0
+    container_name: mysql-orders
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: orders_db
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql-orders-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+
+  micro-users:
+    build: ./microUsers
+    container_name: micro-users
+    restart: always
+    ports:
+      - "5002:5002"
+    environment:
+      MYSQL_HOST: mysql-users
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+      MYSQL_DB: users_db
+      CONSUL_HOST: consul
+      SERVICE_HOST: micro-users
+    depends_on:
+      mysql-users:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+
+  micro-products:
+    build: ./microProducts
+    container_name: micro-products
+    restart: always
+    ports:
+      - "5003:5003"
+    environment:
+      MYSQL_HOST: mysql-products
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+      MYSQL_DB: products_db
+      CONSUL_HOST: consul
+      SERVICE_HOST: micro-products
+    depends_on:
+      mysql-products:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+
+  micro-orders:
+    build: ./microOrders
+    container_name: micro-orders
+    restart: always
+    ports:
+      - "5004:5004"
+    environment:
+      MYSQL_HOST: mysql-orders
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+      MYSQL_DB: orders_db
+      CONSUL_HOST: consul
+      SERVICE_HOST: micro-orders
+    depends_on:
+      mysql-orders:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+      micro-products:
+        condition: service_started
+
+
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    restart: always
+    ports:
+      - "5001:5001"
+    depends_on:
+      - micro-users
+      - micro-products
+      - micro-orders
+
+volumes:
+  mysql-users-data:
+  mysql-products-data:
+  mysql-orders-data:

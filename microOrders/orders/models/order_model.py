@@ -10,7 +10,7 @@ class Order(db.Model):
     user_name = db.Column(db.String(100), nullable=False)
     user_email = db.Column(db.String(100), nullable=False)
     total = db.Column(db.Float, nullable=False)
-    products = db.Column(db.Text, nullable=False)   # JSON: [{id, name, quantity, unit_price}]
+    products = db.Column(db.Text, nullable=False)   
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     def __init__(self, user_name, user_email, total, products):

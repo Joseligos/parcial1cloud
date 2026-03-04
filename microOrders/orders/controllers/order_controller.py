@@ -32,7 +32,6 @@ def create_order():
     """
     data = request.get_json()
 
-    # ── Descubrir microservicio de usuarios vía Consul y obtener datos del usuario ──
     user_id = session.get('user_id')
 
     if user_id:
@@ -50,7 +49,6 @@ def create_order():
         except requests.exceptions.RequestException as exc:
             return jsonify({'message': f'Error al contactar microservicio de usuarios: {exc}'}), 500
     else:
-        # Respaldo cuando no hay sesión activa (e.g. llamadas directas a la API)
         fallback = data.get('user', {})
         user_name  = fallback.get('name') or fallback.get('username')
         user_email = fallback.get('email')
@@ -62,13 +60,11 @@ def create_order():
     if not products or not isinstance(products, list):
         return jsonify({'message': 'Falta o es inválida la información de los productos'}), 400
 
-    # ── Descubrir microservicio de productos vía Consul ────────────────────────
     try:
         products_url = discover_service('micro-products')
     except RuntimeError as exc:
         return jsonify({'message': str(exc)}), 500
 
-    # ── Verificar disponibilidad y calcular total ──────────────────────────────
     order_items = []
     total = 0.0
 
@@ -113,9 +109,7 @@ def create_order():
             'subtotal': subtotal
         })
 
-    # ── Actualizar inventario ──────────────────────────────────────────────────
     for item in order_items:
-        # Obtener cantidad actual (puede haber cambiado entre iteraciones)
         try:
             resp = requests.get(
                 f'{products_url}/api/products/{item["id"]}',
@@ -134,7 +128,6 @@ def create_order():
         except requests.exceptions.RequestException as e:
             return jsonify({'message': f'Error al actualizar inventario: {str(e)}'}), 500
 
-    # ── Crear orden en BD ──────────────────────────────────────────────────────
     try:
         new_order = Order(
             user_name=user_name,
